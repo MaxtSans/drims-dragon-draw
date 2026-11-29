@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#09070d"><meta name="description" content="DRIM'S DRAGON DRAW: painel instalável para sorteios de dragões."><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><link rel="manifest" href="manifest.webmanifest"><title>DRIM'S DRAGON DRAW — Apresentador</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body class="presenter-body">
+  <div class="app-shell">
+    <header class="topbar">
+      <a class="brand" href="index.html" aria-label="DRIM'S DRAGON DRAW início"><span class="brand-mark">D<span>✦</span></span><span><b>DRIM'S</b><small>DRAGON DRAW</small></span></a>
+      <div class="top-status"><span class="live-dot"></span> SESSÃO LOCAL <i>•</i> MODO APRESENTADOR</div>
+      <a class="audience-link" href="audience.html" target="_blank" rel="noopener">◉ Tela do público <span>↗</span></a><button class="install-button" id="installApp" type="button">↓ Instalar app</button>
+    </header>
+    <main class="dashboard">
+      <section class="intro"><div><div class="eyebrow">CENTRAL DE CONTROLE <span>／</span> ETAPA 05</div><h1>O palco é seu, <em>Drim.</em></h1><p>Prepare o prêmio, confira a lista e revele o vencedor no momento certo.</p></div><div class="session-badge"><span>✦</span><div><small>SESSÃO</small><b>DRAGON DRAW</b></div></div></section>
+      <section class="workspace">
+        <div class="control-column">
+          <article class="panel prize-panel"><div class="panel-heading"><div class="number">01</div><div><h2>Prêmio atual</h2><p>O que está em jogo nesta rodada?</p></div><span class="heading-icon">♢</span></div>
+            <label for="prizeName">NOME DO PRÊMIO</label><input id="prizeName" maxlength="70" placeholder="Ex.: Dragão lendário">
+            <div class="prize-foot"><span class="tiny-orb">✧</span> <span>Prêmio visível na tela do público</span></div>
+          </article>
+          <article class="panel gallery-panel"><div class="panel-heading"><div class="number">03</div><div><h2>Galeria de dragões</h2><p>Cadastre prêmios com imagem ou vídeo.</p></div><span class="heading-icon">♧</span></div>
+            <form id="dragonForm" class="dragon-form"><input id="dragonName" maxlength="60" placeholder="Nome do dragão" aria-label="Nome do dragão" required><label class="media-pick" for="dragonMedia">＋ Imagem ou vídeo</label><input id="dragonMedia" type="file" accept="image/*,video/*" hidden><button class="add-button" type="submit">Salvar dragão</button></form><div id="dragonGallery" class="dragon-gallery"></div><div id="emptyGallery" class="gallery-empty">Sua galeria ainda está vazia. Adicione um dragão acima.</div>
+          </article>
+          <article class="panel people-panel"><div class="panel-heading"><div class="number">02</div><div><h2>Participantes <span class="count-pill" id="countPill">0</span></h2><p>Adicione quem está concorrendo.</p></div><span class="heading-icon">♙</span></div>
+            <form id="addForm" class="add-row"><label class="sr-only" for="nameInput">Nome do participante</label><input id="nameInput" maxlength="36" placeholder="Nome do usuário" autocomplete="off"><button class="add-button" type="submit">＋ <span>Adicionar</span></button></form>
+            <div class="list-top"><span>NA RODADA</span><button id="clearPeople" class="text-button" type="button">Limpar lista</button></div>
+            <ul id="peopleList" class="people-list"></ul><div id="emptyList" class="empty-state"><span>♙</span><p>Ninguém na lista ainda.</p><small>Adicione participantes para preparar o sorteio.</small></div>
+          </article>
+          <article class="panel draw-panel"><div class="panel-heading"><div class="number">03</div><div><h2>Prontidão do sorteio</h2><p>Confira antes de iniciar a rodada.</p></div></div>
+            <div id="readiness" class="readiness"><span class="readiness-icon">!</span><span><b>Adicione participantes</b><small>É preciso ao menos uma pessoa para sortear.</small></span><span class="ready-state">AGUARDANDO</span></div>
+            <div class="draw-actions"><button id="startDraw" class="primary-button" type="button" disabled><span>✦</span> Iniciar sorteio</button><button id="revealDraw" class="reveal-button" type="button" disabled>Revelar vencedor <span>↗</span></button><button id="resetDraw" class="reset-button" type="button" disabled title="Encerrar esta rodada e preparar outra">↺</button></div>
+            <p class="private-note"><span>◈</span> Seus controles são privados. O público vê apenas a tela de audiência.</p>
+          </article>
+        </div>
+        <aside class="preview-column"><div class="preview-heading"><div><span class="eyebrow">MONITOR DE TRANSMISSÃO</span><h2>Prévia do público</h2></div><span class="preview-live"><i></i> AO VIVO</span></div>
+          <div class="preview-frame"><div class="preview-top"><span class="mini-brand">✦ DRIM'S</span><span>DRAGON DRAW</span></div><div class="preview-art"><div class="rune rune-a">ᚱ</div><div class="rune rune-b">✧</div><div class="dragon-sigil"><span>♢</span></div><div class="preview-copy"><small id="audienceState">PREPARANDO A RODADA</small><h3 id="previewPrize">Aguardando<br>o prêmio</h3><p id="previewSubtitle">A próxima lenda pode ser sua.</p></div><div class="preview-winner" id="previewWinner" hidden><small>O DESTINO ESCOLHEU</small><b></b></div></div><div class="preview-bottom"><span>✦ <b id="previewCount">0</b> NA DISPUTA</span><span>DRIM.S_</span></div><div class="preview-caption">Esta prévia mostra somente o que sua audiência verá.</div></div>
+          <div class="audience-card"><span class="audience-icon">◉</span><div><b>Tela independente para OBS</b><small>Abra em outra janela e capture essa página no OBS.</small></div><a href="audience.html" target="_blank" rel="noopener" aria-label="Abrir tela do público">↗</a></div>
+          <div class="privacy-card"><span>♙</span><p><b>Painel privado</b><br>Lista e controles ficam somente aqui. A saída OBS não exibe os bastidores.</p></div>
+        </aside>
+      </section>
+      <footer class="footer"><span>DRIM'S DRAGON DRAW <i>／</i> ETAPA 05</span><span>FEITO PARA A SUA PRÓXIMA LENDA <b>✦</b></span></footer>
+    </main>
+  </div><div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script src="database.js"></script><script src="app.js"></script>
+</body></html>
