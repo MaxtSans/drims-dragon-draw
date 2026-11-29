@@ -20,6 +20,15 @@
             <label for="prizeName">NOME DO PRÊMIO</label><input id="prizeName" maxlength="70" placeholder="Ex.: Dragão lendário">
             <div class="prize-foot"><span class="tiny-orb">✧</span> <span>Prêmio visível na tela do público</span></div>
           </article>
+          <article class="panel reveal-style-panel"><div class="panel-heading"><div class="number">04</div><div><h2>Ritual da revelação</h2><p>Escolha como o dragão vai anunciar o vencedor.</p></div><span class="heading-icon">✧</span></div>
+            <div class="reveal-style-options" role="group" aria-label="Estilo de revelação">
+              <button type="button" class="reveal-style-option" data-style="roulette"><span class="style-glyph">◉</span><span><b>Roleta do destino</b><small>Os nomes desaceleram até a escolha.</small></span></button>
+              <button type="button" class="reveal-style-option" data-style="egg"><span class="style-glyph">🥚</span><span><b>Ovo ancestral</b><small>Uma criatura desperta dentro do ovo.</small></span></button>
+              <button type="button" class="reveal-style-option" data-style="portal"><span class="style-glyph">◈</span><span><b>Portal do dragão</b><small>Runas abrem caminho para a revelação.</small></span></button>
+              <button type="button" class="reveal-style-option" data-style="prophecy"><span class="style-glyph">📜</span><span><b>Profecia selada</b><small>O destino se revela como uma antiga mensagem.</small></span></button>
+              <button type="button" class="reveal-style-option" data-style="bond"><span class="style-glyph">♡</span><span><b>Laço das estrelas</b><small>Uma revelação calorosa para celebrar o encontro.</small></span></button>
+            </div>
+          </article>
           <article class="panel gallery-panel"><div class="panel-heading"><div class="number">03</div><div><h2>Galeria de dragões</h2><p>Cadastre prêmios com imagem ou vídeo.</p></div><span class="heading-icon">♧</span></div>
             <form id="dragonForm" class="dragon-form"><input id="dragonName" maxlength="60" placeholder="Nome do dragão" aria-label="Nome do dragão" required><label class="media-pick" for="dragonMedia">＋ Imagem ou vídeo</label><input id="dragonMedia" type="file" accept="image/*,video/*" hidden><button class="add-button" type="submit">Salvar dragão</button></form><div id="dragonGallery" class="dragon-gallery"></div><div id="emptyGallery" class="gallery-empty">Sua galeria ainda está vazia. Adicione um dragão acima.</div>
           </article>
@@ -35,7 +44,7 @@
           </article>
         </div>
         <aside class="preview-column"><div class="preview-heading"><div><span class="eyebrow">MONITOR DE TRANSMISSÃO</span><h2>Prévia do público</h2></div><span class="preview-live"><i></i> AO VIVO</span></div>
-          <div class="preview-frame"><div class="preview-top"><span class="mini-brand">✦ DRIM'S</span><span>DRAGON DRAW</span></div><div class="preview-art"><div class="rune rune-a">ᚱ</div><div class="rune rune-b">✧</div><div class="dragon-sigil"><span>♢</span></div><div class="preview-copy"><small id="audienceState">PREPARANDO A RODADA</small><h3 id="previewPrize">Aguardando<br>o prêmio</h3><p id="previewSubtitle">A próxima lenda pode ser sua.</p></div><div class="preview-winner" id="previewWinner" hidden><small>O DESTINO ESCOLHEU</small><b></b></div></div><div class="preview-bottom"><span>✦ <b id="previewCount">0</b> NA DISPUTA</span><span>DRIM.S_</span></div><div class="preview-caption">Esta prévia mostra somente o que sua audiência verá.</div></div>
+          <div class="preview-frame"><div class="preview-top"><span class="mini-brand">✦ DRIM'S</span><span>DRAGON DRAW</span></div><div class="preview-art" id="previewArt" data-style="roulette"><div class="rune rune-a">ᚱ</div><div class="rune rune-b">✧</div><div class="dragon-sigil"><span>♢</span></div><div class="preview-copy"><small id="audienceState">PREPARANDO A RODADA</small><h3 id="previewPrize">Aguardando<br>o prêmio</h3><p id="previewSubtitle">A próxima lenda pode ser sua.</p></div><div class="preview-winner" id="previewWinner" hidden><small>O DESTINO ESCOLHEU</small><b></b></div><div class="preview-style-name" id="previewStyleName">RODA DO DESTINO</div></div><div class="preview-bottom"><span>✦ <b id="previewCount">0</b> NA DISPUTA</span><span>DRIM.S_</span></div><div class="preview-caption">Esta prévia mostra somente o que sua audiência verá.</div></div>
           <div class="audience-card"><span class="audience-icon">◉</span><div><b>Tela independente para OBS</b><small>Abra em outra janela e capture essa página no OBS.</small></div><a href="audience.html" target="_blank" rel="noopener" aria-label="Abrir tela do público">↗</a></div>
           <div class="privacy-card"><span>♙</span><p><b>Painel privado</b><br>Lista e controles ficam somente aqui. A saída OBS não exibe os bastidores.</p></div>
         </aside>
