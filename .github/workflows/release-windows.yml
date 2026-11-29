@@ -14,7 +14,20 @@ jobs:
         with:
           node-version: 22
       - run: npm install
-      - name: Build and publish installer and update metadata
-        run: npm run release:win
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Read app version
+        id: app-version
+        shell: pwsh
+        run: "echo version=$((Get-Content package.json | ConvertFrom-Json).version) >> $env:GITHUB_OUTPUT"
+      - name: Build installer and update metadata
+        run: npm run build:win -- --publish never
+      - name: Publish complete release
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: v${{ steps.app-version.outputs.version }}
+          name: ${{ steps.app-version.outputs.version }}
+          overwrite_files: true
+          fail_on_unmatched_files: true
+          files: |
+            dist/Drims-Dragon-Draw-Setup-${{ steps.app-version.outputs.version }}.exe
+            dist/Drims-Dragon-Draw-Setup-${{ steps.app-version.outputs.version }}.exe.blockmap
+            dist/latest.yml
