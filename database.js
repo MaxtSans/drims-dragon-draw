@@ -1,7 +1,7 @@
 /* Banco local IndexedDB. O adaptador pode ser trocado por uma API nas próximas etapas. */
 (() => {
   const DB_NAME = 'drims-dragon-draw';
-  const DB_VERSION = 2;
+  const DB_VERSION = 3;
   const KEY = 'drims-dragon-draw-stage1-v1';
   let connection;
   function open() {
@@ -13,6 +13,7 @@
         if (!db.objectStoreNames.contains('session')) db.createObjectStore('session', { keyPath: 'id' });
         if (!db.objectStoreNames.contains('draws')) db.createObjectStore('draws', { keyPath: 'id' });
         if (!db.objectStoreNames.contains('dragons')) db.createObjectStore('dragons', { keyPath: 'id' });
+        if (!db.objectStoreNames.contains('backgrounds')) db.createObjectStore('backgrounds', { keyPath: 'id' });
       };
       request.onsuccess = () => resolve(request.result);
       request.onerror = () => reject(request.error);
@@ -54,5 +55,8 @@
   async function saveDragon(dragon) { const db=await open(); return new Promise((resolve,reject)=>{const tx=db.transaction('dragons','readwrite');tx.objectStore('dragons').put(dragon);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);}); }
   async function getDragons() { const db=await open(); return new Promise((resolve,reject)=>{const r=db.transaction('dragons').objectStore('dragons').getAll();r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);}); }
   async function removeDragon(id) { const db=await open(); return new Promise((resolve,reject)=>{const tx=db.transaction('dragons','readwrite');tx.objectStore('dragons').delete(id);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);}); }
-  window.DrimsDB = { read, write, recordDraw, history, saveDragon, getDragons, removeDragon, legacyKey: KEY };
+  async function saveBackground(background) { const db=await open(); return new Promise((resolve,reject)=>{const tx=db.transaction('backgrounds','readwrite');tx.objectStore('backgrounds').put(background);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);}); }
+  async function getBackground(id='custom') { const db=await open(); return new Promise((resolve,reject)=>{const r=db.transaction('backgrounds').objectStore('backgrounds').get(id);r.onsuccess=()=>resolve(r.result||null);r.onerror=()=>reject(r.error);}); }
+  async function removeBackground(id='custom') { const db=await open(); return new Promise((resolve,reject)=>{const tx=db.transaction('backgrounds','readwrite');tx.objectStore('backgrounds').delete(id);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);}); }
+  window.DrimsDB = { read, write, recordDraw, history, saveDragon, getDragons, removeDragon, saveBackground, getBackground, removeBackground, legacyKey: KEY };
 })();

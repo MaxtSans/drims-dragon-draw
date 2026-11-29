@@ -1,12 +1,12 @@
 (() => {
   const KEY = 'drims-dragon-draw-stage1-v1';
-  const defaults = { prize: '', participants: [], status: 'idle', winner: '', dragonId: '', revealStyle: 'roulette' };
+  const defaults = { prize: '', participants: [], status: 'idle', winner: '', dragonId: '', revealStyle: 'roulette', theme: 'runes', backgroundId: '', backgroundName: '', backgroundVersion: '' };
   const revealStyles = { roulette: 'RODA DO DESTINO', egg: 'OVO ANCESTRAL', portal: 'PORTAL DO DRAGÃO', prophecy: 'PROFECIA SELADA', bond: 'LAÇO DAS ESTRELAS' };
   let state = load();
   let toastTimer;
   const $ = (id) => document.getElementById(id);
   const prizeInput = $('prizeName'), nameInput = $('nameInput'), list = $('peopleList');
-  let dragons=[]; let pickedMedia=null;
+  let dragons=[]; let pickedMedia=null; let previewBackgroundUrl='';
   function load() { try { return { ...defaults, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { return { ...defaults }; } }
   function save() {
     localStorage.setItem(KEY, JSON.stringify(state));
@@ -26,6 +26,12 @@
     $('previewWinner').hidden=!revealed; $('previewWinner').querySelector('b').textContent=state.winner;
     const style=state.revealStyle||'roulette';
     $('previewArt').dataset.style=style;
+    const theme=['runes','romantic','christmas'].includes(state.theme)?state.theme:'runes';
+    $('previewArt').dataset.theme=theme;
+    document.querySelectorAll('.theme-option').forEach(button=>{const selected=button.dataset.theme===theme;button.classList.toggle('selected',selected);button.setAttribute('aria-pressed',String(selected));});
+    $('backgroundName').textContent=state.backgroundName||'Escolha uma imagem para personalizar o fundo.';
+    $('clearBackground').hidden=!state.backgroundId;
+    $('previewArt').style.backgroundImage=previewBackgroundUrl?`linear-gradient(180deg,#100c18aa,#100c18bb),url("${previewBackgroundUrl}")`:'';
     $('previewStyleName').textContent=revealStyles[style]||revealStyles.roulette;
     document.querySelectorAll('.reveal-style-option').forEach(button=>{const selected=button.dataset.style===style;button.classList.toggle('selected',selected);button.setAttribute('aria-pressed',String(selected));button.disabled=active||revealed;});
     const ready=!!state.prize.trim() && state.participants.length>0 && !active && !revealed;
@@ -45,6 +51,9 @@
   }
   $('prizeName').addEventListener('input', e=>{state.prize=e.target.value;save();});
   document.querySelector('.reveal-style-options').addEventListener('click',e=>{const button=e.target.closest('[data-style]');if(!button||state.status!=='idle')return;state.revealStyle=button.dataset.style;save();toast('Ritual selecionado: '+button.querySelector('b').textContent+'.');});
+  document.querySelector('.theme-options').addEventListener('click',e=>{const button=e.target.closest('[data-theme]');if(!button)return;state.theme=button.dataset.theme;save();toast('Tema '+button.querySelector('b').textContent+' selecionado.');});
+  $('backgroundFile').addEventListener('change',async e=>{const file=e.target.files[0];e.target.value='';if(!file)return;if(!file.type.startsWith('image/')){toast('Escolha um arquivo de imagem.');return;}if(file.size>20*1024*1024){toast('A imagem precisa ter até 20 MB.');return;}try{const backgroundVersion=crypto.randomUUID();await window.DrimsDB.saveBackground({id:'custom',media:file,name:file.name,mediaType:file.type,version:backgroundVersion});if(previewBackgroundUrl)URL.revokeObjectURL(previewBackgroundUrl);previewBackgroundUrl=URL.createObjectURL(file);state.backgroundId='custom';state.backgroundName=file.name;state.backgroundVersion=backgroundVersion;save();toast('Seu cenário de jogo foi salvo.');}catch{toast('Não foi possível salvar esta imagem no dispositivo.');}});
+  $('clearBackground').addEventListener('click',async()=>{try{await window.DrimsDB.removeBackground('custom');}catch{}if(previewBackgroundUrl)URL.revokeObjectURL(previewBackgroundUrl);previewBackgroundUrl='';state.backgroundId='';state.backgroundName='';state.backgroundVersion='';save();toast('Imagem de fundo removida.');});
   $('addForm').addEventListener('submit',e=>{e.preventDefault();const name=nameInput.value.trim();if(!name)return;if(state.status!=='idle'){toast('Encerre a rodada antes de alterar a lista.');return;}if(state.participants.some(p=>p.toLocaleLowerCase('pt-BR')===name.toLocaleLowerCase('pt-BR'))){toast('Esse participante já está na lista.');return;}state.participants.push(name);nameInput.value='';save();nameInput.focus();});
   list.addEventListener('click',e=>{const b=e.target.closest('[data-remove]');if(!b)return;state.participants.splice(Number(b.dataset.remove),1);save();});
   $('clearPeople').addEventListener('click',()=>{if(state.status!=='idle')return;state.participants=[];save();});
@@ -63,6 +72,7 @@
   render();
   window.DrimsDB.read().then(async saved=>{
     if(saved){state={...defaults,...saved};localStorage.setItem(KEY,JSON.stringify(state));}
+    if(state.backgroundId){const background=await window.DrimsDB.getBackground(state.backgroundId);if(background?.media)previewBackgroundUrl=URL.createObjectURL(background.media);else{state.backgroundId='';state.backgroundName='';state.backgroundVersion='';localStorage.setItem(KEY,JSON.stringify(state));}}
     else if(localStorage.getItem(KEY)){window.DrimsDB.write(state).catch(()=>{});}
     dragons=await window.DrimsDB.getDragons();
     render();

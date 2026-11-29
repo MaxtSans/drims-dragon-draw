@@ -4,7 +4,7 @@ Aplicativo de sorteio de dragões para Windows, em português e com visual dark 
 
 ## Instalador
 
-Baixe `Drims-Dragon-Draw-Setup-1.0.0.exe` na página de Releases deste repositório. Execute o instalador e siga as instruções. Ele cria atalhos no menu Iniciar e na área de trabalho. O app mantém os sorteios e a galeria no computador.
+Baixe o instalador mais recente na [página de Releases](https://github.com/MaxtSans/drims-dragon-draw/releases/latest). Execute o instalador e siga as instruções. Ele cria atalhos no menu Iniciar e na área de trabalho. O app mantém os sorteios, a galeria e o cenário escolhido no computador.
 
 O aplicativo procura atualizações ao iniciar. Quando uma nova versão for publicada em Releases, ele baixa a atualização e pergunta se você quer reiniciar para aplicá-la. Não é necessário configurar OBS.
 
@@ -12,7 +12,8 @@ O aplicativo procura atualizações ao iniciar. Quando uma nova versão for publ
 
 - Painel privado do apresentador e tela do público separada.
 - Participantes, prêmio atual, galeria local de dragões com imagem/vídeo.
-- Roleta com pausa dramática e revelação animada do dragão e vencedor.
+- Cinco rituais de revelação: roleta, ovo ancestral, portal, profecia e Laço das Estrelas.
+- Temas rúnico, sentimental e natalino, além de imagem de fundo personalizada do seu jogo.
 - Layout adaptável para computador e celular.
 
 ## Desenvolver e gerar instalador

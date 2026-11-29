@@ -1,6 +1,8 @@
 (() => {
   const KEY='drims-dragon-draw-stage1-v1', $=id=>document.getElementById(id);
   let spinTimer=null, spinInterval=null, shownState='', revealState='', revealTimer=null, revealDone=false;
+  let audienceBackgroundUrl='', loadedBackgroundVersion='', backgroundRequest=0;
+  const audienceStage=$('stage');
   const stage=$('stageContent');
   const modeScene=document.createElement('section');
   modeScene.className='mode-scene';
@@ -18,6 +20,17 @@
   revealVisual.innerHTML='<div class="reveal-portal"><div class="reveal-dragon-art"><span>♢</span></div></div><div class="reveal-player"><small>O JOGADOR ESCOLHIDO</small><b></b></div>';
   wheel.after(revealVisual);
   function stopTimers(){clearTimeout(spinTimer);clearInterval(spinInterval);clearTimeout(revealTimer);spinTimer=spinInterval=revealTimer=null;}
+  async function applyTheme(s){
+    const themes=['runes','romantic','christmas'];
+    audienceStage.dataset.theme=themes.includes(s.theme)?s.theme:'runes';
+    if(s.backgroundId!=='custom'){
+      backgroundRequest++;loadedBackgroundVersion='';audienceStage.classList.remove('has-custom-background');audienceStage.style.removeProperty('--audience-background');
+      if(audienceBackgroundUrl)URL.revokeObjectURL(audienceBackgroundUrl);audienceBackgroundUrl='';return;
+    }
+    if(loadedBackgroundVersion===(s.backgroundVersion||'custom')||!window.DrimsDB)return;
+    const request=++backgroundRequest;
+    try{const background=await window.DrimsDB.getBackground('custom');if(request!==backgroundRequest||!background?.media)return;if(audienceBackgroundUrl)URL.revokeObjectURL(audienceBackgroundUrl);audienceBackgroundUrl=URL.createObjectURL(background.media);loadedBackgroundVersion=background.version||s.backgroundVersion||'custom';audienceStage.style.setProperty('--audience-background',`url("${audienceBackgroundUrl}")`);audienceStage.classList.add('has-custom-background');}catch{}
+  }
   function showMode(style,phase){
     modeScene.dataset.style=style;
     modeScene.classList.toggle('is-revealing',phase==='revealing');
@@ -72,6 +85,7 @@
   function update(){
     let s;try{s=JSON.parse(localStorage.getItem(KEY)||'{}')}catch{s={}}
     const active=s.status==='drawing',won=s.status==='revealed',style=['roulette','egg','portal','prophecy','bond'].includes(s.revealStyle)?s.revealStyle:'roulette';
+    applyTheme(s);
     const current=(s.startedAt||'')+':'+s.status;
     const names=s.participants?.length?s.participants:['Aventureiro'];
     stage.dataset.style=style;
