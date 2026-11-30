@@ -14,14 +14,16 @@ Na mesma página de Releases também será anexado o APK para instalação diret
 
 - Painel privado do apresentador e tela do público separada.
 - Participantes, prêmio atual, galeria local de dragões com imagem/vídeo.
-- Cinco rituais de revelação: roleta, ovo ancestral, portal, profecia e Laço das Estrelas.
+- Sete rituais de revelação: roleta, ovo ancestral, portal, profecia, Laço das Estrelas, Máquina da Fortuna e Corrida dos Dragões.
 - Temas rúnico, sentimental e natalino, além de imagem de fundo personalizada do seu jogo.
 - Saída independente em 16:9 ou 9:16, com prévia do dragão escolhido no painel.
 - Formatos de saída em tela cheia, 16:9, 9:16, 1:1, 4:5 e 4:3; fundos em imagem ou vídeo.
 - Temas rúnico, Dia dos Namorados, Natal, Halloween, Primavera e Ano Novo, com efeitos de neve, corações, pétalas, runas e festa.
 - Favoritos locais de visual, playlists e ajustes de duração, movimento reduzido e níveis de áudio.
+- Importe arquivos ou pastas completas de músicas, efeitos, cenários e imagens/vídeos de dragões.
 - Playlist de música em sequência ou embaralhada e listas de efeitos aleatórios para início, ritual, ovo e vencedor.
-- Fundo de runas ou corações que acompanha a intensidade da música e continua em movimento suave sem áudio.
+- Efeitos do público configuráveis para cascata, explosão a partir do centro ou movimento aleatório; escolha batidas, fluxo suave ou mistura de cores.
+- Botões recolhíveis na tela do público para iniciar, revelar e reiniciar sem expor a lista privada de participantes.
 - Atalhos configuráveis para iniciar, revelar, reiniciar e adicionar participante; modo de ensaio sem registrar resultado.
 - Layout adaptável para computador e celular.
 
