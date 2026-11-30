@@ -34,7 +34,23 @@
   function attachMusicAnalyser(record){if(!audioContext||!analyser||record.source)return;try{record.source=audioContext.createMediaElementSource(record.player);record.source.connect(analyser);}catch{}}
   function setMusicVolume(){const tracks=audioPlayers.music||[],volume=audioEnabled?Math.max(0,Math.min(100,Number(latestState.musicVolume)||0))/100:0;for(const record of tracks)record.player.volume=volume;const current=tracks[musicIndex];if(!current)return;if(audioEnabled&&volume>0){attachMusicAnalyser(current);current.player.play().catch(()=>{});}else current.player.pause();}
   function chooseRandomIndex(length,previous=-1){if(length<2)return 0;let index=Math.floor(Math.random()*length);if(index===previous)index=(index+1+Math.floor(Math.random()*(length-1)))%length;return index;}
-  function publishStageAction(action){let s;try{s=JSON.parse(localStorage.getItem(KEY)||'{}')}catch{s={}}if(action==='start'){if(s.status!=='idle'||!s.prize?.trim()||!s.participants?.length)return;s.practice=false;s.status='drawing';s.startedAt=new Date().toISOString();s.winner=s.participants[Math.floor(Math.random()*s.participants.length)];s.skipRevealAt=0;s.ritualFinishedAt='';s.pausedFrom='';}else if(action==='reveal'){if(s.status!=='drawing')return;s.status='revealed';s.skipRevealAt=0;if(!s.practice)window.DrimsDB?.recordDraw({id:crypto.randomUUID(),prize:s.prize,winner:s.winner,participants:[...(s.participants||[])],completedAt:new Date().toISOString()}).catch(()=>{});}else if(action==='pause'){if(s.status==='paused'){s.status=s.pausedFrom||'drawing';s.pausedFrom='';if(s.status==='revealed')s.skipRevealAt=0;}else if(s.status==='drawing'||s.status==='revealed'){s.pausedFrom=s.status;s.status='paused';}}else if(action==='skip'){if(s.status!=='revealed')return;s.skipRevealAt=Date.now();}else if(action==='reset'){s.status='idle';s.winner='';s.startedAt='';s.practice=false;s.pausedFrom='';s.skipRevealAt=0;s.ritualFinishedAt='';}localStorage.setItem(KEY,JSON.stringify(s));window.DrimsDB?.write(s).catch(()=>{});if('BroadcastChannel'in window){const channel=new BroadcastChannel(KEY);channel.postMessage('update');channel.close();}update();}
+  function publishStageAction(action){
+    let s;try{s=JSON.parse(localStorage.getItem(KEY)||'{}')}catch{s={}}
+    if(action==='start'){
+      if(s.status!=='idle'||!s.prize?.trim()||!s.participants?.length)return;
+      s.practice=false;s.status='drawing';s.startedAt=new Date().toISOString();s.winner=s.participants[Math.floor(Math.random()*s.participants.length)];s.skipRevealAt=0;s.ritualFinishedAt='';s.pausedFrom='';s.revealedAt=0;s.ritualElapsedMs=0;
+    }else if(action==='reveal'){
+      if(s.status!=='drawing')return;
+      s.status='revealed';s.skipRevealAt=0;s.revealedAt=Date.now();s.ritualElapsedMs=0;
+      if(!s.practice)window.DrimsDB?.recordDraw({id:crypto.randomUUID(),prize:s.prize,winner:s.winner,participants:[...(s.participants||[])],completedAt:new Date().toISOString()}).catch(()=>{});
+    }else if(action==='pause'){
+      if(s.status==='paused'){s.status=s.pausedFrom||'drawing';s.pausedFrom='';if(s.status==='revealed'){s.skipRevealAt=0;s.revealedAt=Date.now()-Number(s.ritualElapsedMs||0);}}
+      else if(s.status==='drawing'||s.status==='revealed'){if(s.status==='revealed')s.ritualElapsedMs=Math.max(Number(s.ritualElapsedMs||0),Date.now()-Number(s.revealedAt||Date.now()));s.pausedFrom=s.status;s.status='paused';}
+    }else if(action==='skip'){if(s.status!=='revealed')return;s.skipRevealAt=Date.now();}
+    else if(action==='reset'){s.status='idle';s.winner='';s.startedAt='';s.practice=false;s.pausedFrom='';s.skipRevealAt=0;s.ritualFinishedAt='';s.revealedAt=0;s.ritualElapsedMs=0;}
+    localStorage.setItem(KEY,JSON.stringify(s));window.DrimsDB?.write(s).catch(()=>{});
+    if('BroadcastChannel'in window){const channel=new BroadcastChannel(KEY);channel.postMessage('update');channel.close();}update();
+  }
   function markRitualFinished(s,current){if(s.ritualFinishedAt===current)return;s.ritualFinishedAt=current;localStorage.setItem(KEY,JSON.stringify(s));window.DrimsDB?.write(s).catch(()=>{});if('BroadcastChannel'in window){const channel=new BroadcastChannel(KEY);channel.postMessage('update');channel.close();}}
   $('stageControlToggle').hidden=new URLSearchParams(location.search).get('controle')!=='1';
   $('stageControlToggle').addEventListener('click',()=>{const controls=$('stageControls'),open=controls.hidden;controls.hidden=!open;$('stageControlToggle').setAttribute('aria-expanded',String(open));});
@@ -103,9 +119,12 @@
     revealVisual.querySelector('.reveal-player b').textContent=winner;
     $('stageWinner').hidden=true;revealDone=true;markRitualFinished(s,current);$('stageLabel').textContent=s.practice?'ENSAIO CONCLUÍDO':'SORTEIO CONCLUÍDO';$('stageMessage').textContent=s.practice?'Este resultado é apenas uma simulação; nada foi registrado.':'Uma nova lenda começa agora.';$('stageSkipRitual').hidden=true;$('stagePauseDraw').hidden=true;$('stageControlStatus').textContent='Revelação concluída';playAudio('winner');
   }
-  function scheduleRitualPhases(style,duration,current){
+  function scheduleRitualPhases(style,duration,current,elapsedMs=0){
     const phases={egg:[['O CASULO SE MOVE','Há algo vivo lá dentro...'],['AS RACHADURAS SE ACENDEM','A luz atravessa a casca...']],portal:[['AS RUNAS RESPONDEM','O portal está reconhecendo uma presença...'],['A PASSAGEM SE ABRE','O outro lado está quase visível...']],prophecy:[['A PRIMEIRA LINHA APARECE','A profecia ainda está incompleta...'],['A ÚLTIMA MARCA SE FORMA','O selo está prestes a ceder...']],bond:[['DUAS LUZES SE APROXIMAM','Uma conexão está tomando forma...'],['O LAÇO SE FECHA','As estrelas fizeram sua escolha...']],chest:[['A PRIMEIRA TRAVA CEDE','Uma marca antiga se rompe...'],['O COFRE ESTÁ SE ABRINDO','O brilho escapa pelas frestas...']],constellation:[['OS PONTOS SE ACENDEM','Uma forma começa a surgir no céu...'],['AS LINHAS SE CONECTAM','Falta apenas uma estrela...']],arena:[['OS SINAIS SE CRUZAM','A arena aguarda o último movimento...'],['A MARCA FINAL SURGE','O confronto está decidido...']],race:[['A CORRIDA SE APROXIMA DA CHEGADA','Os dragões aceleram...'],['A ÚLTIMA CURVA','Um deles está prestes a cruzar...']]};
-    (phases[style]||[]).forEach(([title,detail],index)=>phaseTimers.push(setTimeout(()=>{if(revealState!==current||revealDone)return;if(style==='race'){raceScene.querySelector('.race-heading').firstChild.textContent=title;}else if(style==='arena'){arenaScene.querySelector('.arena-caption').textContent=detail;}else if(style==='roulette'||style==='luck'){wheel.querySelector('.roulette-caption').textContent=title;wheel.querySelector('.roulette-track').textContent=detail;}else{modeScene.querySelector('.mode-caption').textContent=title;modeScene.querySelector('.mode-detail').textContent=detail;}if(index===phases[style].length-1&&['chest','constellation','arena'].includes(style))playAudio(style);},duration*(index+1)/(phases[style]?.length+1))));
+    const list=phases[style]||[];
+    function apply([title,detail]){if(style==='race'){raceScene.querySelector('.race-heading').firstChild.textContent=title;}else if(style==='arena'){arenaScene.querySelector('.arena-caption').textContent=detail;}else if(style==='roulette'||style==='luck'){wheel.querySelector('.roulette-caption').textContent=title;wheel.querySelector('.roulette-track').textContent=detail;}else{modeScene.querySelector('.mode-caption').textContent=title;modeScene.querySelector('.mode-detail').textContent=detail;}}
+    let currentPhase=-1;list.forEach((phase,index)=>{if(duration*(index+1)/(list.length+1)<=elapsedMs)currentPhase=index;});if(currentPhase>=0)apply(list[currentPhase]);
+    list.forEach(([title,detail],index)=>{const moment=duration*(index+1)/(list.length+1),delay=moment-elapsedMs;if(delay<=0)return;phaseTimers.push(setTimeout(()=>{if(revealState!==current||revealDone)return;apply([title,detail]);if(index===list.length-1&&['chest','constellation','arena'].includes(style))playAudio(style);},delay));});
   }
   function revealWithSuspense(names,winner,current,s){
     if(revealState===current)return;
@@ -114,21 +133,22 @@
     wheel.classList.remove('roulette-won');$('stageWinner').hidden=true;revealVisual.hidden=true;raceScene.classList.remove('race-finished');arenaScene.classList.remove('arena-victory');
     revealVisual.classList.remove('reveal-impact');revealVisual.querySelector('.reveal-player b').textContent='';
     showDragon(s,current);
-    const duration=Math.max(2000,Math.min(15000,(Number(s.revealSeconds)||8)*1000));
-    if(style==='egg')hatchTimer=setTimeout(()=>playAudio('hatch'),duration*.62);
-    scheduleRitualPhases(style,duration,current);
+    const duration=Math.max(2000,Math.min(15000,(Number(s.revealSeconds)||8)*1000)),elapsedMs=Math.min(duration,Math.max(0,Number(s.ritualElapsedMs)||0,Date.now()-Number(s.revealedAt||Date.now()))),remaining=duration-elapsedMs;
+    if(elapsedMs>=duration){finishReveal(s,winner,current,style);return;}
+    if(style==='egg'){const hatchDelay=duration*.62-elapsedMs;if(hatchDelay>=0)hatchTimer=setTimeout(()=>playAudio('hatch'),hatchDelay);}
+    scheduleRitualPhases(style,duration,current,elapsedMs);
     if(style==='race'){
-      wheel.hidden=true;modeScene.hidden=true;raceScene.hidden=false;raceLanes.innerHTML='';names.slice(0,8).forEach((name,index)=>{const lane=document.createElement('div');lane.className='race-lane';lane.dataset.name=name;lane.innerHTML=`<span class="race-dragon">♢</span><b>${String(name).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}</b>`;lane.style.setProperty('--lane-speed',`${1.1+Math.random()*1.5}s`);raceLanes.append(lane);});revealTimer=setTimeout(()=>finishReveal(s,winner,current,style),duration);return;
+      wheel.hidden=true;modeScene.hidden=true;arenaScene.hidden=true;raceScene.hidden=false;raceLanes.innerHTML='';names.slice(0,8).forEach((name,index)=>{const lane=document.createElement('div');lane.className='race-lane';lane.dataset.name=name;lane.innerHTML=`<span class="race-dragon">♢</span><b>${String(name).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}</b>`;lane.style.setProperty('--lane-speed',`${1.1+Math.random()*1.5}s`);raceLanes.append(lane);});revealTimer=setTimeout(()=>finishReveal(s,winner,current,style),remaining);return;
     }
-    if(style==='arena'){wheel.hidden=true;modeScene.hidden=true;arenaScene.hidden=false;arenaScene.classList.add('is-revealing');arenaScene.querySelector('.arena-caption').textContent='As marcas aguardam o confronto.';revealTimer=setTimeout(()=>{arenaScene.classList.add('arena-victory');finishReveal(s,winner,current,style);},duration);return;}
+    if(style==='arena'){wheel.hidden=true;modeScene.hidden=true;raceScene.hidden=true;arenaScene.hidden=false;arenaScene.classList.add('is-revealing');arenaScene.querySelector('.arena-caption').textContent='As marcas aguardam o confronto.';revealTimer=setTimeout(()=>{arenaScene.classList.add('arena-victory');finishReveal(s,winner,current,style);},remaining);return;}
     if(style!=='roulette'&&style!=='luck')showMode(style,'revealing');
     if(style==='roulette'||style==='luck'){
       wheel.hidden=false;const caption=wheel.querySelector('.roulette-caption'),label=wheel.querySelector('.roulette-name'),track=wheel.querySelector('.roulette-track');
       wheel.dataset.ritual=style;caption.textContent=style==='luck'?'A MÁQUINA ESTÁ DECIDINDO':'A ESCOLHA FINAL';track.textContent=style==='luck'?'Os sinais estão quase alinhados...':'O destino está prestes a se revelar...';
-      let i=0,delay=75,elapsed=0;
+      let i=Math.floor(elapsedMs/95),delay=75,elapsed=elapsedMs;
       function tick(){if(revealState!==current)return;label.textContent=names[i++%names.length];if(!document.body.classList.contains('reduce-motion'))label.animate([{transform:'translateY(-10px)',filter:'blur(3px)',opacity:.25},{transform:'translateY(0)',filter:'blur(0)',opacity:1}],{duration:180});elapsed+=delay;if(elapsed>=duration){finishReveal(s,winner,current,style);return;}delay=Math.min(520,delay*1.13);revealTimer=setTimeout(tick,delay);}tick();
     }else{
-      wheel.hidden=true;revealTimer=setTimeout(()=>finishReveal(s,winner,current,style),duration);
+      wheel.hidden=true;revealTimer=setTimeout(()=>finishReveal(s,winner,current,style),remaining);
     }
   }
   function update(){
