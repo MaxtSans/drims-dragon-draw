@@ -14,7 +14,7 @@ Na mesma página de Releases também será anexado o APK para instalação diret
 
 - Painel privado do apresentador e tela do público separada.
 - Participantes, prêmio atual, galeria local de dragões com imagem/vídeo.
-- Sete rituais de revelação: roleta, ovo ancestral, portal, profecia, Laço das Estrelas, Máquina da Fortuna e Corrida dos Dragões.
+- Dez rituais de revelação: roleta, ovo ancestral, portal, profecia, Laço das Estrelas, Máquina da Fortuna, Corrida dos Dragões, Cofre do Tesouro, Constelação do Destino e Desafio da Arena.
 - Temas rúnico, sentimental e natalino, além de imagem de fundo personalizada do seu jogo.
 - Saída independente em 16:9 ou 9:16, com prévia do dragão escolhido no painel.
 - Formatos de saída em tela cheia, 16:9, 9:16, 1:1, 4:5 e 4:3; fundos em imagem ou vídeo.
@@ -22,9 +22,11 @@ Na mesma página de Releases também será anexado o APK para instalação diret
 - Favoritos locais de visual, playlists e ajustes de duração, movimento reduzido e níveis de áudio.
 - Importe arquivos ou pastas completas de músicas, efeitos, cenários e imagens/vídeos de dragões.
 - Playlist de música em sequência ou embaralhada e listas de efeitos aleatórios para início, ritual, ovo e vencedor.
+- Efeitos sonoros separados para o Cofre, a Constelação e a Arena.
 - Efeitos do público configuráveis para cascata, explosão a partir do centro ou movimento aleatório; escolha batidas, fluxo suave ou mistura de cores.
-- Botões recolhíveis na tela do público para iniciar, revelar e reiniciar sem expor a lista privada de participantes.
-- Atalhos configuráveis para iniciar, revelar, reiniciar e adicionar participante; modo de ensaio sem registrar resultado.
+- Botões recolhíveis na tela do público para iniciar, revelar, pausar, retomar, avançar ao impacto final e reiniciar sem expor a lista privada de participantes.
+- Ensaios sem registro, sequência de suspense em etapas e duração ajustável de 2 a 15 segundos.
+- Atalhos configuráveis para iniciar, revelar, pausar, reiniciar e adicionar participante; modo de ensaio sem registrar resultado.
 - Layout adaptável para computador e celular.
 
 ## Desenvolver e gerar instalador

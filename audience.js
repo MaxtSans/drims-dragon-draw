@@ -1,10 +1,10 @@
 (() => {
   const KEY='drims-dragon-draw-stage1-v1', $=id=>document.getElementById(id);
-  let spinTimer=null, spinInterval=null, shownState='', revealState='', revealTimer=null, hatchTimer=null, revealDone=false;
+  let spinTimer=null, spinInterval=null, shownState='', revealState='', revealTimer=null, hatchTimer=null, revealDone=false, phaseTimers=[];
   let audienceBackgroundUrl='', loadedBackgroundVersion='', backgroundRequest=0;
   let audioContext=null, analyser=null, frequencyData=null, effectsVolume=40, audioEnabled=false, latestState={}, musicIndex=-1;
   const audioPlayers={}, audioIds={}, audioTokens={}, audioLoads={}, lastEffectIndex={};
-  const audioSlots=['music','spin','presentation','hatch','winner'];
+  const audioSlots=['music','spin','presentation','hatch','winner','chest','constellation','arena'];
   const canvas=$('ambientCanvas'), canvasContext=canvas.getContext('2d');
   let canvasWidth=0, canvasHeight=0, particles=[], lastBeatAt=0, beatPulse=0, previousEnergy=0, lastOrigin='';
   const requestedRatio=new URLSearchParams(location.search).get('proporcao');
@@ -22,22 +22,27 @@
   stage.insertBefore(wheel,modeScene.nextSibling);
   const raceScene=document.createElement('section');raceScene.className='race-scene';raceScene.hidden=true;raceScene.innerHTML='<div class="race-heading">CORRIDA DOS DRAGÕES<span>✦</span></div><div class="race-lanes"></div><div class="race-finish">CHEGADA</div>';wheel.after(raceScene);
   const raceLanes=raceScene.querySelector('.race-lanes');
+  const arenaScene=document.createElement('section');arenaScene.className='arena-scene';arenaScene.hidden=true;arenaScene.innerHTML='<div class="arena-title">DESAFIO DA ARENA</div><div class="arena-dais"><span class="arena-fighter arena-fighter-left">♢</span><span class="arena-clash">✦</span><span class="arena-fighter arena-fighter-right">♢</span></div><p class="arena-caption">As marcas aguardam o confronto.</p>';raceScene.after(arenaScene);
   const revealVisual=document.createElement('section');
   revealVisual.className='reveal-visual';
   revealVisual.hidden=true;
   revealVisual.innerHTML='<div class="reveal-portal"><div class="reveal-dragon-art"><span>♢</span></div></div><div class="reveal-player"><small>O JOGADOR ESCOLHIDO</small><b></b></div>';
-  raceScene.after(revealVisual);
+  arenaScene.after(revealVisual);
   function normalizePlaylist(value){return Array.isArray(value)?value:value?.id?[value]:[];}
-  function stopTimers(){clearTimeout(spinTimer);clearInterval(spinInterval);clearTimeout(revealTimer);clearTimeout(hatchTimer);spinTimer=spinInterval=revealTimer=hatchTimer=null;}
+  function stopTimers(){clearTimeout(spinTimer);clearInterval(spinInterval);clearTimeout(revealTimer);clearTimeout(hatchTimer);phaseTimers.forEach(clearTimeout);phaseTimers=[];spinTimer=spinInterval=revealTimer=hatchTimer=null;}
   function ensureAudioContext(){const Ctx=window.AudioContext||window.webkitAudioContext;if(!Ctx)return;try{if(!audioContext){audioContext=new Ctx();analyser=audioContext.createAnalyser();analyser.fftSize=256;analyser.smoothingTimeConstant=.82;frequencyData=new Uint8Array(analyser.frequencyBinCount);analyser.connect(audioContext.destination);}audioContext.resume().catch(()=>{});}catch{}}
   function attachMusicAnalyser(record){if(!audioContext||!analyser||record.source)return;try{record.source=audioContext.createMediaElementSource(record.player);record.source.connect(analyser);}catch{}}
   function setMusicVolume(){const tracks=audioPlayers.music||[],volume=audioEnabled?Math.max(0,Math.min(100,Number(latestState.musicVolume)||0))/100:0;for(const record of tracks)record.player.volume=volume;const current=tracks[musicIndex];if(!current)return;if(audioEnabled&&volume>0){attachMusicAnalyser(current);current.player.play().catch(()=>{});}else current.player.pause();}
   function chooseRandomIndex(length,previous=-1){if(length<2)return 0;let index=Math.floor(Math.random()*length);if(index===previous)index=(index+1+Math.floor(Math.random()*(length-1)))%length;return index;}
-  function publishStageAction(action){let s;try{s=JSON.parse(localStorage.getItem(KEY)||'{}')}catch{s={}}if(action==='start'){if(s.status!=='idle'||!s.prize?.trim()||!s.participants?.length)return;s.practice=false;s.status='drawing';s.startedAt=new Date().toISOString();s.winner=s.participants[Math.floor(Math.random()*s.participants.length)];}else if(action==='reveal'){if(s.status!=='drawing')return;s.status='revealed';if(!s.practice)window.DrimsDB?.recordDraw({id:crypto.randomUUID(),prize:s.prize,winner:s.winner,participants:[...(s.participants||[])],completedAt:new Date().toISOString()}).catch(()=>{});}else if(action==='reset'){s.status='idle';s.winner='';s.startedAt='';s.practice=false;}localStorage.setItem(KEY,JSON.stringify(s));window.DrimsDB?.write(s).catch(()=>{});if('BroadcastChannel'in window){const channel=new BroadcastChannel(KEY);channel.postMessage('update');channel.close();}update();}
+  function publishStageAction(action){let s;try{s=JSON.parse(localStorage.getItem(KEY)||'{}')}catch{s={}}if(action==='start'){if(s.status!=='idle'||!s.prize?.trim()||!s.participants?.length)return;s.practice=false;s.status='drawing';s.startedAt=new Date().toISOString();s.winner=s.participants[Math.floor(Math.random()*s.participants.length)];s.skipRevealAt=0;s.ritualFinishedAt='';s.pausedFrom='';}else if(action==='reveal'){if(s.status!=='drawing')return;s.status='revealed';s.skipRevealAt=0;if(!s.practice)window.DrimsDB?.recordDraw({id:crypto.randomUUID(),prize:s.prize,winner:s.winner,participants:[...(s.participants||[])],completedAt:new Date().toISOString()}).catch(()=>{});}else if(action==='pause'){if(s.status==='paused'){s.status=s.pausedFrom||'drawing';s.pausedFrom='';if(s.status==='revealed')s.skipRevealAt=0;}else if(s.status==='drawing'||s.status==='revealed'){s.pausedFrom=s.status;s.status='paused';}}else if(action==='skip'){if(s.status!=='revealed')return;s.skipRevealAt=Date.now();}else if(action==='reset'){s.status='idle';s.winner='';s.startedAt='';s.practice=false;s.pausedFrom='';s.skipRevealAt=0;s.ritualFinishedAt='';}localStorage.setItem(KEY,JSON.stringify(s));window.DrimsDB?.write(s).catch(()=>{});if('BroadcastChannel'in window){const channel=new BroadcastChannel(KEY);channel.postMessage('update');channel.close();}update();}
+  function markRitualFinished(s,current){if(s.ritualFinishedAt===current)return;s.ritualFinishedAt=current;localStorage.setItem(KEY,JSON.stringify(s));window.DrimsDB?.write(s).catch(()=>{});if('BroadcastChannel'in window){const channel=new BroadcastChannel(KEY);channel.postMessage('update');channel.close();}}
   $('stageControlToggle').hidden=new URLSearchParams(location.search).get('controle')!=='1';
   $('stageControlToggle').addEventListener('click',()=>{const controls=$('stageControls'),open=controls.hidden;controls.hidden=!open;$('stageControlToggle').setAttribute('aria-expanded',String(open));});
   $('stageStartDraw').addEventListener('click',()=>publishStageAction('start'));
   $('stageRevealDraw').addEventListener('click',()=>publishStageAction('reveal'));
+  $('stagePauseDraw').addEventListener('click',()=>publishStageAction('pause'));
+  $('stageContinueDraw').addEventListener('click',()=>publishStageAction('pause'));
+  $('stageSkipRitual').addEventListener('click',()=>publishStageAction('skip'));
   $('stageResetDraw').addEventListener('click',()=>publishStageAction('reset'));
   function playMusic(index){const tracks=audioPlayers.music||[];if(!audioEnabled||!tracks.length||Number(latestState.musicVolume||0)<=0)return;musicIndex=((index%tracks.length)+tracks.length)%tracks.length;tracks.forEach((record,i)=>{if(i!==musicIndex)record.player.pause();});const record=tracks[musicIndex];record.player.currentTime=0;record.player.volume=Math.max(0,Math.min(100,Number(latestState.musicVolume)||0))/100;attachMusicAnalyser(record);record.player.play().catch(()=>{});}
   function playNextMusic(){const tracks=audioPlayers.music||[];if(!tracks.length)return;playMusic(latestState.musicShuffle?chooseRandomIndex(tracks.length,musicIndex):(musicIndex+1)%tracks.length);}
@@ -65,7 +70,7 @@
   function showMode(style,phase){
     modeScene.dataset.style=style;
     modeScene.classList.toggle('is-revealing',phase==='revealing');
-    const labels={egg:['O OVO ANCESTRAL','Algo está despertando...'],portal:['O PORTAL DO DRAGÃO','As runas estão respondendo...'],prophecy:['A PROFECIA SELADA','Uma antiga mensagem está sendo revelada...'],bond:['LAÇO DAS ESTRELAS','Uma nova jornada está prestes a começar...']};
+    const labels={egg:['O OVO ANCESTRAL','Algo está despertando...'],portal:['O PORTAL DO DRAGÃO','As runas estão respondendo...'],prophecy:['A PROFECIA SELADA','Uma antiga mensagem está sendo revelada...'],bond:['LAÇO DAS ESTRELAS','Uma nova jornada está prestes a começar...'],chest:['COFRE DO TESOURO','As trancas ainda guardam o prêmio...'],constellation:['CONSTELAÇÃO DO DESTINO','As estrelas procuram sua última ligação...'],arena:['DESAFIO DA ARENA','As marcas aguardam o confronto...']};
     const copy=labels[style]||labels.portal;
     modeScene.querySelector('.mode-caption').textContent=phase==='revealing'?'A ÚLTIMA MARCA SE ROMPE':copy[0];
     modeScene.querySelector('.mode-detail').textContent=phase==='revealing'?'O dragão já escolheu.':copy[1];
@@ -87,29 +92,35 @@
   }
   function finishReveal(s,winner,current,style){
     if(revealState!==current)return;
-    modeScene.hidden=true;
-    raceScene.hidden=true;
+    modeScene.hidden=true;arenaScene.hidden=style!=='arena';raceScene.hidden=style!=='race';
     if(style==='roulette'||style==='luck'){
       const label=wheel.querySelector('.roulette-name');label.textContent=winner;wheel.classList.add('roulette-won');
       wheel.dataset.ritual=style;wheel.querySelector('.roulette-caption').textContent=style==='luck'?'A SORTE FOI SELADA':'O DRAGÃO ESCOLHEU';wheel.querySelector('.roulette-track').textContent='✦ VENCEDOR ✦';
     }
     if(style==='race'){raceLanes.querySelectorAll('.race-lane').forEach(lane=>lane.classList.toggle('is-winner',lane.dataset.name===winner));raceScene.classList.add('race-finished');}
+    if(style==='arena'){arenaScene.classList.remove('is-revealing');arenaScene.classList.add('arena-victory');}
     revealVisual.dataset.style=style;revealVisual.hidden=false;revealVisual.classList.remove('reveal-impact');void revealVisual.offsetWidth;revealVisual.classList.add('reveal-impact');
     revealVisual.querySelector('.reveal-player b').textContent=winner;
-    $('stageWinner').hidden=true;revealDone=true;playAudio('winner');
+    $('stageWinner').hidden=true;revealDone=true;markRitualFinished(s,current);$('stageLabel').textContent=s.practice?'ENSAIO CONCLUÍDO':'SORTEIO CONCLUÍDO';$('stageMessage').textContent=s.practice?'Este resultado é apenas uma simulação; nada foi registrado.':'Uma nova lenda começa agora.';$('stageSkipRitual').hidden=true;$('stagePauseDraw').hidden=true;$('stageControlStatus').textContent='Revelação concluída';playAudio('winner');
+  }
+  function scheduleRitualPhases(style,duration,current){
+    const phases={egg:[['O CASULO SE MOVE','Há algo vivo lá dentro...'],['AS RACHADURAS SE ACENDEM','A luz atravessa a casca...']],portal:[['AS RUNAS RESPONDEM','O portal está reconhecendo uma presença...'],['A PASSAGEM SE ABRE','O outro lado está quase visível...']],prophecy:[['A PRIMEIRA LINHA APARECE','A profecia ainda está incompleta...'],['A ÚLTIMA MARCA SE FORMA','O selo está prestes a ceder...']],bond:[['DUAS LUZES SE APROXIMAM','Uma conexão está tomando forma...'],['O LAÇO SE FECHA','As estrelas fizeram sua escolha...']],chest:[['A PRIMEIRA TRAVA CEDE','Uma marca antiga se rompe...'],['O COFRE ESTÁ SE ABRINDO','O brilho escapa pelas frestas...']],constellation:[['OS PONTOS SE ACENDEM','Uma forma começa a surgir no céu...'],['AS LINHAS SE CONECTAM','Falta apenas uma estrela...']],arena:[['OS SINAIS SE CRUZAM','A arena aguarda o último movimento...'],['A MARCA FINAL SURGE','O confronto está decidido...']],race:[['A CORRIDA SE APROXIMA DA CHEGADA','Os dragões aceleram...'],['A ÚLTIMA CURVA','Um deles está prestes a cruzar...']]};
+    (phases[style]||[]).forEach(([title,detail],index)=>phaseTimers.push(setTimeout(()=>{if(revealState!==current||revealDone)return;if(style==='race'){raceScene.querySelector('.race-heading').firstChild.textContent=title;}else if(style==='arena'){arenaScene.querySelector('.arena-caption').textContent=detail;}else if(style==='roulette'||style==='luck'){wheel.querySelector('.roulette-caption').textContent=title;wheel.querySelector('.roulette-track').textContent=detail;}else{modeScene.querySelector('.mode-caption').textContent=title;modeScene.querySelector('.mode-detail').textContent=detail;}if(index===phases[style].length-1&&['chest','constellation','arena'].includes(style))playAudio(style);},duration*(index+1)/(phases[style]?.length+1))));
   }
   function revealWithSuspense(names,winner,current,s){
     if(revealState===current)return;
     revealState=current;revealDone=false;stopTimers();
-    const style=['roulette','egg','portal','prophecy','bond','luck','race'].includes(s.revealStyle)?s.revealStyle:'roulette';
-    wheel.classList.remove('roulette-won');$('stageWinner').hidden=true;revealVisual.hidden=true;raceScene.classList.remove('race-finished');
+    const style=['roulette','egg','portal','prophecy','bond','luck','race','chest','constellation','arena'].includes(s.revealStyle)?s.revealStyle:'roulette';
+    wheel.classList.remove('roulette-won');$('stageWinner').hidden=true;revealVisual.hidden=true;raceScene.classList.remove('race-finished');arenaScene.classList.remove('arena-victory');
     revealVisual.classList.remove('reveal-impact');revealVisual.querySelector('.reveal-player b').textContent='';
     showDragon(s,current);
-    const duration=Math.max(2000,Math.min(8000,(Number(s.revealSeconds)||4)*1000));
+    const duration=Math.max(2000,Math.min(15000,(Number(s.revealSeconds)||8)*1000));
     if(style==='egg')hatchTimer=setTimeout(()=>playAudio('hatch'),duration*.62);
+    scheduleRitualPhases(style,duration,current);
     if(style==='race'){
       wheel.hidden=true;modeScene.hidden=true;raceScene.hidden=false;raceLanes.innerHTML='';names.slice(0,8).forEach((name,index)=>{const lane=document.createElement('div');lane.className='race-lane';lane.dataset.name=name;lane.innerHTML=`<span class="race-dragon">♢</span><b>${String(name).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}</b>`;lane.style.setProperty('--lane-speed',`${1.1+Math.random()*1.5}s`);raceLanes.append(lane);});revealTimer=setTimeout(()=>finishReveal(s,winner,current,style),duration);return;
     }
+    if(style==='arena'){wheel.hidden=true;modeScene.hidden=true;arenaScene.hidden=false;arenaScene.classList.add('is-revealing');arenaScene.querySelector('.arena-caption').textContent='As marcas aguardam o confronto.';revealTimer=setTimeout(()=>{arenaScene.classList.add('arena-victory');finishReveal(s,winner,current,style);},duration);return;}
     if(style!=='roulette'&&style!=='luck')showMode(style,'revealing');
     if(style==='roulette'||style==='luck'){
       wheel.hidden=false;const caption=wheel.querySelector('.roulette-caption'),label=wheel.querySelector('.roulette-name'),track=wheel.querySelector('.roulette-track');
@@ -122,7 +133,8 @@
   }
   function update(){
     let s;try{s=JSON.parse(localStorage.getItem(KEY)||'{}')}catch{s={}}
-    const active=s.status==='drawing',won=s.status==='revealed',style=['roulette','egg','portal','prophecy','bond','luck','race'].includes(s.revealStyle)?s.revealStyle:'roulette';
+    const active=s.status==='drawing',paused=s.status==='paused',won=s.status==='revealed',style=['roulette','egg','portal','prophecy','bond','luck','race','chest','constellation','arena'].includes(s.revealStyle)?s.revealStyle:'roulette';
+    const current=(s.startedAt||'')+':'+s.status,finished=s.ritualFinishedAt===((s.startedAt||'')+':revealed');
     const ratioAliases={vertical:'portrait','16:9':'landscape','9:16':'portrait','1:1':'square','4:5':'feed','4:3':'classic',fullscreen:'screen'};
     const ratios=['screen','landscape','portrait','square','feed','classic'];
     const requested=requestedRatio?(ratioAliases[requestedRatio]||requestedRatio):s.displayRatio;
@@ -134,20 +146,21 @@
     document.body.classList.toggle('reduce-motion',!!s.reducedMotion||window.matchMedia('(prefers-reduced-motion: reduce)').matches);
     $('stageMode').hidden=!s.practice;
     $('mobilePresenterReturn').hidden=new URLSearchParams(location.search).get('modo')!=='mobile';
-    const controlsEnabled=new URLSearchParams(location.search).get('controle')==='1';$('stageControlToggle').hidden=!controlsEnabled;$('stageStartDraw').disabled=active||won||!s.prize?.trim()||!(s.participants||[]).length;$('stageRevealDraw').disabled=!active;$('stageResetDraw').disabled=!active&&!won;$('stageControlStatus').textContent=won?'Resultado revelado':active?'Sorteio em andamento':s.prize?'Pronto para iniciar':'Defina o prêmio no painel';
+    const controlsEnabled=new URLSearchParams(location.search).get('controle')==='1';$('stageControlToggle').hidden=!controlsEnabled;$('stageStartDraw').disabled=active||paused||won||!s.prize?.trim()||!(s.participants||[]).length;$('stageRevealDraw').disabled=!active;$('stagePauseDraw').hidden=!(active||won)||finished;$('stagePauseDraw').textContent=won?'Ⅱ Pausar revelação':'Ⅱ Pausar sorteio';$('stageContinueDraw').hidden=!paused;$('stageSkipRitual').hidden=!won||finished;$('stageResetDraw').disabled=!active&&!paused&&!won;$('stageControlStatus').textContent=paused?'Ritual pausado':finished?'Revelação concluída':won?'Revelando o resultado':active?'Sorteio em andamento':s.prize?'Pronto para iniciar':'Defina o prêmio no painel';
     if(s.practice)$('stageTag').innerHTML='<i></i> MODO DE ENSAIO';
     else $('stageTag').innerHTML='<i></i> SORTEIO DA COMUNIDADE';
     syncAudio(s);
     applyTheme(s);
-    const current=(s.startedAt||'')+':'+s.status;
     const names=s.participants?.length?s.participants:['Aventureiro'];
     stage.dataset.style=style;
-    if(active&&current!==shownState){shownState=current;revealState='';revealDone=false;raceScene.classList.remove('race-finished');if(style==='roulette'||style==='luck')startRoulette(names,style);else if(style==='race'){stopTimers();wheel.hidden=true;modeScene.hidden=true;raceScene.hidden=false;raceLanes.innerHTML='';names.slice(0,8).forEach((name,index)=>{const lane=document.createElement('div');lane.className='race-lane';lane.dataset.name=name;lane.innerHTML=`<span class="race-dragon">♢</span><b>${String(name).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}</b>`;lane.style.setProperty('--lane-speed',`${1.1+Math.random()*1.5}s`);raceLanes.append(lane);});}else{stopTimers();wheel.hidden=true;raceScene.hidden=true;showMode(style,'drawing');}playAudio(style==='roulette'||style==='luck'||style==='race'?'spin':'presentation');}
-    else if(won){shownState=current;if(revealState!==current)playAudio('presentation');revealWithSuspense(names,s.winner||'Vencedor',current,s);}
-    else if(!active&&!won){if(shownState!==current){stopTimers();wheel.hidden=true;modeScene.hidden=true;raceScene.hidden=true;wheel.classList.remove('roulette-won');revealVisual.hidden=true;revealState='';revealDone=false;}$('stageWinner').hidden=true;}
+    audienceStage.dataset.paused=String(paused);
+    if(active&&current!==shownState){shownState=current;revealState='';revealDone=false;raceScene.classList.remove('race-finished');arenaScene.classList.remove('arena-victory');if(style==='roulette'||style==='luck')startRoulette(names,style);else if(style==='race'){stopTimers();wheel.hidden=true;modeScene.hidden=true;arenaScene.hidden=true;raceScene.hidden=false;raceLanes.innerHTML='';names.slice(0,8).forEach((name,index)=>{const lane=document.createElement('div');lane.className='race-lane';lane.dataset.name=name;lane.innerHTML=`<span class="race-dragon">♢</span><b>${String(name).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}</b>`;lane.style.setProperty('--lane-speed',`${1.1+Math.random()*1.5}s`);raceLanes.append(lane);});}else if(style==='arena'){stopTimers();wheel.hidden=true;modeScene.hidden=true;raceScene.hidden=true;arenaScene.hidden=false;arenaScene.classList.add('is-revealing');}else{stopTimers();wheel.hidden=true;raceScene.hidden=true;arenaScene.hidden=true;showMode(style,'drawing');}playAudio(style==='roulette'||style==='luck'||style==='race'?'spin':'presentation');}
+    else if(won){shownState=current;if(revealState!==current)playAudio('presentation');revealWithSuspense(names,s.winner||'Vencedor',current,s);if((s.ritualFinishedAt===current||s.skipRevealAt&&s.skipRevealAt>Date.parse(s.startedAt||0))&&!revealDone){stopTimers();finishReveal(s,s.winner||'Vencedor',current,style);}}
+    else if(paused){if(shownState!==current){stopTimers();shownState=current;revealState='';} }
+    else if(!active&&!won){if(shownState!==current){stopTimers();wheel.hidden=true;modeScene.hidden=true;raceScene.hidden=true;arenaScene.hidden=true;wheel.classList.remove('roulette-won');revealVisual.hidden=true;revealState='';revealDone=false;}$('stageWinner').hidden=true;}
     $('stagePrize').textContent=s.prize||'A próxima lenda pode ser sua.';
-    $('stageLabel').textContent=s.practice?(won?'ENSAIO CONCLUÍDO':active?'SIMULAÇÃO EM ANDAMENTO':'MODO DE ENSAIO'):won?(revealDone?'SORTEIO CONCLUÍDO':'A ESCOLHA FINAL'):active?'O DESTINO ESTÁ DECIDINDO':s.prize?'PRÊMIO DA RODADA':'PREPARE-SE';
-    $('stageMessage').textContent=s.practice?'Este resultado é apenas uma simulação; nada foi registrado.':won?(revealDone?'Uma nova lenda começa agora.':'O destino está prestes a se revelar...'):active?'Quem será escolhido pelo dragão?':'O destino está sendo escrito...';
+    $('stageLabel').textContent=paused?'RITUAL PAUSADO':s.practice?(won?'ENSAIO CONCLUÍDO':active?'SIMULAÇÃO EM ANDAMENTO':'MODO DE ENSAIO'):won?(revealDone?'SORTEIO CONCLUÍDO':'A ESCOLHA FINAL'):active?'O DESTINO ESTÁ DECIDINDO':s.prize?'PRÊMIO DA RODADA':'PREPARE-SE';
+    $('stageMessage').textContent=paused?'A cena está suspensa. Retome quando quiser.':s.practice?'Este resultado é apenas uma simulação; nada foi registrado.':won?(revealDone?'Uma nova lenda começa agora.':'O destino está prestes a se revelar...'):active?'Quem será escolhido pelo dragão?':'O destino está sendo escrito...';
     $('stageCount').textContent=(s.participants||[]).length;
     $('stageWinner').querySelector('b').textContent=s.winner||'';
   }
