@@ -1,7 +1,13 @@
 (() => {
   const KEY='drims-dragon-draw-stage1-v1', $=id=>document.getElementById(id);
-  let spinTimer=null, spinInterval=null, shownState='', revealState='', revealTimer=null, revealDone=false;
+  let spinTimer=null, spinInterval=null, shownState='', revealState='', revealTimer=null, hatchTimer=null, revealDone=false;
   let audienceBackgroundUrl='', loadedBackgroundVersion='', backgroundRequest=0;
+  let audioContext=null, analyser=null, frequencyData=null, effectsVolume=40, audioEnabled=false, latestState={}, musicIndex=-1;
+  const audioPlayers={}, audioIds={}, audioTokens={}, audioLoads={}, lastEffectIndex={};
+  const audioSlots=['music','spin','presentation','hatch','winner'];
+  const canvas=$('ambientCanvas'), canvasContext=canvas.getContext('2d');
+  let canvasWidth=0, canvasHeight=0, particles=[];
+  const requestedRatio=new URLSearchParams(location.search).get('proporcao');
   const audienceStage=$('stage');
   const stage=$('stageContent');
   const modeScene=document.createElement('section');
@@ -19,17 +25,34 @@
   revealVisual.hidden=true;
   revealVisual.innerHTML='<div class="reveal-portal"><div class="reveal-dragon-art"><span>♢</span></div></div><div class="reveal-player"><small>O JOGADOR ESCOLHIDO</small><b></b></div>';
   wheel.after(revealVisual);
-  function stopTimers(){clearTimeout(spinTimer);clearInterval(spinInterval);clearTimeout(revealTimer);spinTimer=spinInterval=revealTimer=null;}
+  function normalizePlaylist(value){return Array.isArray(value)?value:value?.id?[value]:[];}
+  function stopTimers(){clearTimeout(spinTimer);clearInterval(spinInterval);clearTimeout(revealTimer);clearTimeout(hatchTimer);spinTimer=spinInterval=revealTimer=hatchTimer=null;}
+  function ensureAudioContext(){const Ctx=window.AudioContext||window.webkitAudioContext;if(!Ctx)return;try{if(!audioContext){audioContext=new Ctx();analyser=audioContext.createAnalyser();analyser.fftSize=256;analyser.smoothingTimeConstant=.82;frequencyData=new Uint8Array(analyser.frequencyBinCount);analyser.connect(audioContext.destination);}audioContext.resume().catch(()=>{});}catch{}}
+  function attachMusicAnalyser(record){if(!audioContext||!analyser||record.source)return;try{record.source=audioContext.createMediaElementSource(record.player);record.source.connect(analyser);}catch{}}
+  function setMusicVolume(){const tracks=audioPlayers.music||[],volume=audioEnabled?Math.max(0,Math.min(100,Number(latestState.musicVolume)||0))/100:0;for(const record of tracks)record.player.volume=volume;const current=tracks[musicIndex];if(!current)return;if(audioEnabled&&volume>0){attachMusicAnalyser(current);current.player.play().catch(()=>{});}else current.player.pause();}
+  function chooseRandomIndex(length,previous=-1){if(length<2)return 0;let index=Math.floor(Math.random()*length);if(index===previous)index=(index+1+Math.floor(Math.random()*(length-1)))%length;return index;}
+  function playMusic(index){const tracks=audioPlayers.music||[];if(!audioEnabled||!tracks.length||Number(latestState.musicVolume||0)<=0)return;musicIndex=((index%tracks.length)+tracks.length)%tracks.length;tracks.forEach((record,i)=>{if(i!==musicIndex)record.player.pause();});const record=tracks[musicIndex];record.player.currentTime=0;record.player.volume=Math.max(0,Math.min(100,Number(latestState.musicVolume)||0))/100;attachMusicAnalyser(record);record.player.play().catch(()=>{});}
+  function playNextMusic(){const tracks=audioPlayers.music||[];if(!tracks.length)return;playMusic(latestState.musicShuffle?chooseRandomIndex(tracks.length,musicIndex):(musicIndex+1)%tracks.length);}
+  async function loadAudioSlot(slot,assets){const list=normalizePlaylist(assets),signature=list.map(asset=>asset.id).join('|');if(audioIds[slot]===signature)return audioLoads[slot];audioIds[slot]=signature;const token=audioTokens[slot]=(audioTokens[slot]||0)+1;for(const record of audioPlayers[slot]||[]){record.player.pause();record.player.src='';if(record.url)URL.revokeObjectURL(record.url);}audioPlayers[slot]=[];if(slot==='music')musicIndex=-1;if(!list.length){audioLoads[slot]=Promise.resolve();return audioLoads[slot];}audioLoads[slot]=(async()=>{const records=[];for(const asset of list){try{const saved=await window.DrimsDB.getAudio(asset.id);if(token!==audioTokens[slot])return;if(saved?.media){const url=URL.createObjectURL(saved.media),player=new Audio(url),record={id:asset.id,player,url,source:null};player.preload='auto';if(slot==='music')player.addEventListener('ended',playNextMusic);records.push(record);}}catch{}}if(token!==audioTokens[slot]){for(const record of records){record.player.pause();URL.revokeObjectURL(record.url);}return;}audioPlayers[slot]=records;if(slot==='music'&&records.length){musicIndex=0;records.forEach(attachMusicAnalyser);setMusicVolume();}})();return audioLoads[slot];}
+  async function syncAudio(s){latestState=s;await Promise.all(audioSlots.map(slot=>loadAudioSlot(slot,s.audioAssets?.[slot])));effectsVolume=Math.max(0,Math.min(100,Number(s.effectsVolume??40)));setMusicVolume();}
+  function fallbackCue(kind){if(!audioContext||!effectsVolume)return;const notes=kind==='winner'?[392,523.25,659.25]:kind==='hatch'?[196,261.63,392]:[261.63,392];for(let i=0;i<notes.length;i++){const oscillator=audioContext.createOscillator(),gain=audioContext.createGain(),start=audioContext.currentTime+i*.11;oscillator.type='sine';oscillator.frequency.value=notes[i];gain.gain.setValueAtTime(.0001,start);gain.gain.exponentialRampToValueAtTime(Math.max(.001,effectsVolume/100*.12),start+.035);gain.gain.exponentialRampToValueAtTime(.0001,start+.75);oscillator.connect(gain);gain.connect(audioContext.destination);oscillator.start(start);oscillator.stop(start+.78);}}
+  async function playAudio(slot){if(!audioEnabled)return;await audioLoads[slot];if(slot==='music')return;const tracks=audioPlayers[slot]||[];if(!tracks.length){if(!normalizePlaylist(latestState.audioAssets?.[slot]).length)fallbackCue(slot);return;}let index=chooseRandomIndex(tracks.length,lastEffectIndex[slot]??-1);lastEffectIndex[slot]=index;const player=tracks[index].player;player.volume=effectsVolume/100;player.currentTime=0;player.play().catch(()=>{});}
+  $('stageAudio').addEventListener('click',()=>{audioEnabled=!audioEnabled;if(audioEnabled){ensureAudioContext();$('stageAudio').setAttribute('aria-pressed','true');$('stageAudio').setAttribute('aria-label','Desativar áudio');$('stageAudio').innerHTML='♫ <span>ÁUDIO ATIVO</span>';syncAudio(latestState);}else{$('stageAudio').setAttribute('aria-pressed','false');$('stageAudio').setAttribute('aria-label','Ativar áudio');$('stageAudio').innerHTML='♫ <span>ÁUDIO</span>';setMusicVolume();}});
+  function resizeCanvas(){const rect=audienceStage.getBoundingClientRect(),dpr=Math.min(2,window.devicePixelRatio||1);if(rect.width===canvasWidth&&rect.height===canvasHeight)return;canvasWidth=rect.width;canvasHeight=rect.height;canvas.width=Math.max(1,Math.round(canvasWidth*dpr));canvas.height=Math.max(1,Math.round(canvasHeight*dpr));canvasContext.setTransform(dpr,0,0,dpr,0,0);particles=Array.from({length:38},()=>({x:Math.random()*canvasWidth,y:Math.random()*canvasHeight,speed:.25+Math.random()*.65,size:13+Math.random()*19,phase:Math.random()*Math.PI*2,alpha:.2+Math.random()*.48,glyph:['ᚱ','ᚦ','ᚨ','✧','ᛟ'][Math.floor(Math.random()*5)],color:['#e5cb91','#c8a9ff','#f5c4d6','#b7e3da'][Math.floor(Math.random()*4)]}));}
+  function musicEnergy(time){const player=(audioPlayers.music||[])[musicIndex]?.player;if(audioEnabled&&analyser&&player&&!player.paused&&frequencyData){analyser.getByteFrequencyData(frequencyData);let sum=0,count=Math.min(18,frequencyData.length);for(let i=0;i<count;i++)sum+=frequencyData[i];return Math.min(1,sum/Math.max(1,count)/115);}return .16+.07*Math.sin(time/1050);}
+  function animateAmbient(time){resizeCanvas();const effects=['none','runes','hearts','snow','petals','confetti'],effect=effects.includes(latestState.visualEffect)?latestState.visualEffect:'runes';canvasContext.clearRect(0,0,canvasWidth,canvasHeight);if(effect!=='none'&&canvasWidth&&canvasHeight){const energy=musicEnergy(time),reduced=!!latestState.reducedMotion;canvasContext.textAlign='center';canvasContext.textBaseline='middle';for(const particle of particles){if(!reduced){particle.y+=particle.speed*(.65+energy*2.1);particle.x+=Math.sin(time/1400+particle.phase)*(.18+energy*.8);if(particle.y>canvasHeight+35){particle.y=-24;particle.x=Math.random()*canvasWidth;}if(particle.x<-30)particle.x=canvasWidth+20;if(particle.x>canvasWidth+30)particle.x=-20;}const labels={runes:particle.glyph,hearts:'♡',snow:'❄',petals:'✿'},glyph=labels[effect];canvasContext.save();canvasContext.translate(particle.x,particle.y);canvasContext.rotate(Math.sin(time/1200+particle.phase)*(effect==='hearts'?.08:.15)*(reduced?0:1));canvasContext.globalAlpha=particle.alpha*(.58+energy*.62);canvasContext.fillStyle=effect==='hearts'?'#ffbad7':effect==='snow'?'#e5f0ff':effect==='petals'?'#ffbdd5':particle.color;canvasContext.shadowColor=effect==='hearts'?'#f28db8':effect==='snow'?'#bedcff':effect==='petals'?'#ff83b1':particle.color;canvasContext.shadowBlur=4+energy*22;if(effect==='confetti'){canvasContext.fillRect(-particle.size*.16,-particle.size*.46,particle.size*.32,particle.size*.92);}else{canvasContext.font=`${Math.round(particle.size*(1+energy*.13))}px ${effect==='hearts'||effect==='snow'||effect==='petals'?'serif':'Cinzel, serif'}`;canvasContext.fillText(glyph||particle.glyph,0,0);}canvasContext.restore();}}requestAnimationFrame(animateAmbient);}
+  window.addEventListener('resize',resizeCanvas);requestAnimationFrame(animateAmbient);
   async function applyTheme(s){
-    const themes=['runes','romantic','christmas'];
+    const themes=['runes','romantic','christmas','halloween','easter','newyear'];
     audienceStage.dataset.theme=themes.includes(s.theme)?s.theme:'runes';
-    if(s.backgroundId!=='custom'){
+    const stageBackgroundVideo=$('stageBackgroundVideo');
+    if(!s.backgroundId){
       backgroundRequest++;loadedBackgroundVersion='';audienceStage.classList.remove('has-custom-background');audienceStage.style.removeProperty('--audience-background');
-      if(audienceBackgroundUrl)URL.revokeObjectURL(audienceBackgroundUrl);audienceBackgroundUrl='';return;
+      if(audienceBackgroundUrl)URL.revokeObjectURL(audienceBackgroundUrl);audienceBackgroundUrl='';stageBackgroundVideo.pause();stageBackgroundVideo.removeAttribute('src');stageBackgroundVideo.hidden=true;return;
     }
     if(loadedBackgroundVersion===(s.backgroundVersion||'custom')||!window.DrimsDB)return;
     const request=++backgroundRequest;
-    try{const background=await window.DrimsDB.getBackground('custom');if(request!==backgroundRequest||!background?.media)return;if(audienceBackgroundUrl)URL.revokeObjectURL(audienceBackgroundUrl);audienceBackgroundUrl=URL.createObjectURL(background.media);loadedBackgroundVersion=background.version||s.backgroundVersion||'custom';audienceStage.style.setProperty('--audience-background',`url("${audienceBackgroundUrl}")`);audienceStage.classList.add('has-custom-background');}catch{}
+    try{const background=await window.DrimsDB.getBackground(s.backgroundId);if(request!==backgroundRequest||!background?.media)return;if(audienceBackgroundUrl)URL.revokeObjectURL(audienceBackgroundUrl);audienceBackgroundUrl=URL.createObjectURL(background.media);loadedBackgroundVersion=background.version||s.backgroundVersion||s.backgroundId;const isVideo=(background.mediaType||s.backgroundType||'').startsWith('video/');audienceStage.style.removeProperty('--audience-background');stageBackgroundVideo.hidden=!isVideo;if(isVideo){stageBackgroundVideo.src=audienceBackgroundUrl;stageBackgroundVideo.play().catch(()=>{});audienceStage.classList.remove('has-custom-background');}else{stageBackgroundVideo.pause();stageBackgroundVideo.removeAttribute('src');audienceStage.style.setProperty('--audience-background',`url("${audienceBackgroundUrl}")`);audienceStage.classList.add('has-custom-background');}}catch{}
   }
   function showMode(style,phase){
     modeScene.dataset.style=style;
@@ -44,7 +67,7 @@
     stopTimers();modeScene.hidden=true;wheel.hidden=false;wheel.classList.remove('roulette-won');
     const label=wheel.querySelector('.roulette-name'),track=wheel.querySelector('.roulette-track');
     wheel.querySelector('.roulette-caption').textContent='A RODA DO DESTINO';track.textContent='A sorte está girando';
-    let i=0;spinInterval=setInterval(()=>{label.textContent=names[i++%names.length];label.animate([{transform:'translateY(-9px)',opacity:.25},{transform:'translateY(0)',opacity:1}],{duration:130});},95);
+    let i=0;spinInterval=setInterval(()=>{label.textContent=names[i++%names.length];if(!document.body.classList.contains('reduce-motion'))label.animate([{transform:'translateY(-9px)',opacity:.25},{transform:'translateY(0)',opacity:1}],{duration:130});},95);
     spinTimer=setTimeout(()=>{clearInterval(spinInterval);spinInterval=null;label.textContent='AGUARDANDO O MOMENTO';track.textContent='O destino já foi decidido';},4700);
   }
   async function showDragon(s,current){
@@ -62,7 +85,7 @@
     }
     revealVisual.dataset.style=style;revealVisual.hidden=false;revealVisual.classList.remove('reveal-impact');void revealVisual.offsetWidth;revealVisual.classList.add('reveal-impact');
     revealVisual.querySelector('.reveal-player b').textContent=winner;
-    $('stageWinner').hidden=true;revealDone=true;
+    $('stageWinner').hidden=true;revealDone=true;playAudio('winner');
   }
   function revealWithSuspense(names,winner,current,s){
     if(revealState===current)return;
@@ -71,30 +94,45 @@
     wheel.classList.remove('roulette-won');$('stageWinner').hidden=true;revealVisual.hidden=true;
     revealVisual.classList.remove('reveal-impact');revealVisual.querySelector('.reveal-player b').textContent='';
     showDragon(s,current);
-    const durations={roulette:3500,egg:3600,portal:3000,prophecy:4100,bond:3900};
+    const duration=Math.max(2000,Math.min(8000,(Number(s.revealSeconds)||4)*1000));
+    if(style==='egg')hatchTimer=setTimeout(()=>playAudio('hatch'),duration*.62);
     if(style!=='roulette')showMode(style,'revealing');
     if(style==='roulette'){
       wheel.hidden=false;const caption=wheel.querySelector('.roulette-caption'),label=wheel.querySelector('.roulette-name'),track=wheel.querySelector('.roulette-track');
       caption.textContent='A ESCOLHA FINAL';track.textContent='O destino está prestes a se revelar...';
       let i=0,delay=75,elapsed=0;
-      function tick(){if(revealState!==current)return;label.textContent=names[i++%names.length];label.animate([{transform:'translateY(-10px)',filter:'blur(3px)',opacity:.25},{transform:'translateY(0)',filter:'blur(0)',opacity:1}],{duration:180});elapsed+=delay;if(elapsed>=durations[style]){finishReveal(s,winner,current,style);return;}delay=Math.min(520,delay*1.13);revealTimer=setTimeout(tick,delay);}tick();
+      function tick(){if(revealState!==current)return;label.textContent=names[i++%names.length];if(!document.body.classList.contains('reduce-motion'))label.animate([{transform:'translateY(-10px)',filter:'blur(3px)',opacity:.25},{transform:'translateY(0)',filter:'blur(0)',opacity:1}],{duration:180});elapsed+=delay;if(elapsed>=duration){finishReveal(s,winner,current,style);return;}delay=Math.min(520,delay*1.13);revealTimer=setTimeout(tick,delay);}tick();
     }else{
-      wheel.hidden=true;revealTimer=setTimeout(()=>finishReveal(s,winner,current,style),durations[style]);
+      wheel.hidden=true;revealTimer=setTimeout(()=>finishReveal(s,winner,current,style),duration);
     }
   }
   function update(){
     let s;try{s=JSON.parse(localStorage.getItem(KEY)||'{}')}catch{s={}}
     const active=s.status==='drawing',won=s.status==='revealed',style=['roulette','egg','portal','prophecy','bond'].includes(s.revealStyle)?s.revealStyle:'roulette';
+    const ratioAliases={vertical:'portrait','16:9':'landscape','9:16':'portrait','1:1':'square','4:5':'feed','4:3':'classic',fullscreen:'screen'};
+    const ratios=['screen','landscape','portrait','square','feed','classic'];
+    const requested=requestedRatio?(ratioAliases[requestedRatio]||requestedRatio):s.displayRatio;
+    const ratio=ratios.includes(requested)?requested:'landscape';
+    audienceStage.dataset.ratio=ratio;
+    document.body.classList.toggle('obs-vertical',ratio==='portrait');
+    document.body.classList.toggle('obs-landscape',ratio==='landscape');
+    document.body.classList.toggle('obs-other-ratio',['square','feed','classic'].includes(ratio));
+    document.body.classList.toggle('reduce-motion',!!s.reducedMotion||window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    $('stageMode').hidden=!s.practice;
+    $('mobilePresenterReturn').hidden=new URLSearchParams(location.search).get('modo')!=='mobile';
+    if(s.practice)$('stageTag').innerHTML='<i></i> MODO DE ENSAIO';
+    else $('stageTag').innerHTML='<i></i> SORTEIO DA COMUNIDADE';
+    syncAudio(s);
     applyTheme(s);
     const current=(s.startedAt||'')+':'+s.status;
     const names=s.participants?.length?s.participants:['Aventureiro'];
     stage.dataset.style=style;
-    if(active&&current!==shownState){shownState=current;revealState='';revealDone=false;if(style==='roulette')startRoulette(names);else{stopTimers();wheel.hidden=true;showMode(style,'drawing');}}
-    else if(won){shownState=current;revealWithSuspense(names,s.winner||'Vencedor',current,s);}
+    if(active&&current!==shownState){shownState=current;revealState='';revealDone=false;if(style==='roulette')startRoulette(names);else{stopTimers();wheel.hidden=true;showMode(style,'drawing');}playAudio(style==='roulette'?'spin':'presentation');}
+    else if(won){shownState=current;if(revealState!==current)playAudio('presentation');revealWithSuspense(names,s.winner||'Vencedor',current,s);}
     else if(!active&&!won){if(shownState!==current){stopTimers();wheel.hidden=true;modeScene.hidden=true;wheel.classList.remove('roulette-won');revealVisual.hidden=true;revealState='';revealDone=false;}$('stageWinner').hidden=true;}
     $('stagePrize').textContent=s.prize||'A próxima lenda pode ser sua.';
-    $('stageLabel').textContent=won?(revealDone?'SORTEIO CONCLUÍDO':'A ESCOLHA FINAL'):active?'O DESTINO ESTÁ DECIDINDO':s.prize?'PRÊMIO DA RODADA':'PREPARE-SE';
-    $('stageMessage').textContent=won?(revealDone?'Uma nova lenda começa agora.':'O destino está prestes a se revelar...'):active?'Quem será escolhido pelo dragão?':'O destino está sendo escrito...';
+    $('stageLabel').textContent=s.practice?(won?'ENSAIO CONCLUÍDO':active?'SIMULAÇÃO EM ANDAMENTO':'MODO DE ENSAIO'):won?(revealDone?'SORTEIO CONCLUÍDO':'A ESCOLHA FINAL'):active?'O DESTINO ESTÁ DECIDINDO':s.prize?'PRÊMIO DA RODADA':'PREPARE-SE';
+    $('stageMessage').textContent=s.practice?'Este resultado é apenas uma simulação; nada foi registrado.':won?(revealDone?'Uma nova lenda começa agora.':'O destino está prestes a se revelar...'):active?'Quem será escolhido pelo dragão?':'O destino está sendo escrito...';
     $('stageCount').textContent=(s.participants||[]).length;
     $('stageWinner').querySelector('b').textContent=s.winner||'';
   }

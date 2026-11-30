@@ -8,23 +8,33 @@ Baixe o instalador mais recente na [página de Releases](https://github.com/Maxt
 
 O aplicativo procura atualizações ao iniciar. Quando uma nova versão for publicada em Releases, ele baixa a atualização e pergunta se você quer reiniciar para aplicá-la. Não é necessário configurar OBS.
 
+Na mesma página de Releases também será anexado o APK para instalação direta em celulares Android. O APK da versão de desenvolvimento pode ser instalado fora da Play Store; ao atualizar, instale a nova versão por cima da anterior.
+
 ## Recursos
 
 - Painel privado do apresentador e tela do público separada.
 - Participantes, prêmio atual, galeria local de dragões com imagem/vídeo.
 - Cinco rituais de revelação: roleta, ovo ancestral, portal, profecia e Laço das Estrelas.
 - Temas rúnico, sentimental e natalino, além de imagem de fundo personalizada do seu jogo.
+- Saída independente em 16:9 ou 9:16, com prévia do dragão escolhido no painel.
+- Formatos de saída em tela cheia, 16:9, 9:16, 1:1, 4:5 e 4:3; fundos em imagem ou vídeo.
+- Temas rúnico, Dia dos Namorados, Natal, Halloween, Primavera e Ano Novo, com efeitos de neve, corações, pétalas, runas e festa.
+- Favoritos locais de visual, playlists e ajustes de duração, movimento reduzido e níveis de áudio.
+- Playlist de música em sequência ou embaralhada e listas de efeitos aleatórios para início, ritual, ovo e vencedor.
+- Fundo de runas ou corações que acompanha a intensidade da música e continua em movimento suave sem áudio.
+- Atalhos configuráveis para iniciar, revelar, reiniciar e adicionar participante; modo de ensaio sem registrar resultado.
 - Layout adaptável para computador e celular.
 
 ## Desenvolver e gerar instalador
 
-Requer Node.js 22 ou mais recente.
+Requer Node.js 22 ou mais recente. Para gerar o APK localmente, instale Android Studio e Android SDK (API 24 ou superior).
 
 ```bash
 npm install
 npm run build:win
+npm run build:apk
 ```
 
-O instalador x64 fica em `dist/`. O workflow `.github/workflows/release-windows.yml` publica instalador e metadados de atualização quando uma tag `v*` é enviada ao GitHub. Atualize a versão em `package.json` antes de criar a próxima tag.
+O instalador x64 e o APK ficam em `dist/`. O workflow `.github/workflows/release-windows.yml` publica os dois instaladores e os metadados de atualização quando uma tag `v*` é enviada ao GitHub. Atualize a versão em `package.json` antes de criar a próxima tag.
 
 O instalador atual não tem assinatura digital; o Windows pode mostrar uma notificação do SmartScreen.

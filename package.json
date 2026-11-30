@@ -1,20 +1,26 @@
 {
   "name": "drims-dragon-draw",
-  "version": "1.2.0",
+  "version": "1.5.0",
   "description": "DRIM'S DRAGON DRAW para Windows",
   "main": "desktop/main.cjs",
   "author": "Drim's",
   "license": "UNLICENSED",
   "scripts": {
     "start": "electron .",
+    "mobile:prepare": "node scripts/prepare-mobile.cjs",
+    "mobile:sync": "npm run mobile:prepare && cap sync android",
+    "build:apk": "npm run mobile:sync && node scripts/build-apk.cjs",
     "build:win": "electron-builder --win nsis",
     "release:win": "electron-builder --win nsis --publish always"
   },
   "devDependencies": {
+    "@capacitor/cli": "^8.6.3",
     "electron": "^39.2.0",
     "electron-builder": "^26.0.12"
   },
   "dependencies": {
+    "@capacitor/android": "^8.6.3",
+    "@capacitor/core": "^8.6.3",
     "electron-updater": "^6.6.2"
   },
   "build": {

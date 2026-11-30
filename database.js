@@ -1,7 +1,7 @@
 /* Banco local IndexedDB. O adaptador pode ser trocado por uma API nas próximas etapas. */
 (() => {
   const DB_NAME = 'drims-dragon-draw';
-  const DB_VERSION = 3;
+  const DB_VERSION = 4;
   const KEY = 'drims-dragon-draw-stage1-v1';
   let connection;
   function open() {
@@ -14,8 +14,9 @@
         if (!db.objectStoreNames.contains('draws')) db.createObjectStore('draws', { keyPath: 'id' });
         if (!db.objectStoreNames.contains('dragons')) db.createObjectStore('dragons', { keyPath: 'id' });
         if (!db.objectStoreNames.contains('backgrounds')) db.createObjectStore('backgrounds', { keyPath: 'id' });
+        if (!db.objectStoreNames.contains('audio')) db.createObjectStore('audio', { keyPath: 'id' });
       };
-      request.onsuccess = () => resolve(request.result);
+      request.onsuccess = () => { const db=request.result; db.onversionchange=()=>{db.close();connection=null;}; resolve(db); };
       request.onerror = () => reject(request.error);
     });
     return connection;
@@ -58,5 +59,8 @@
   async function saveBackground(background) { const db=await open(); return new Promise((resolve,reject)=>{const tx=db.transaction('backgrounds','readwrite');tx.objectStore('backgrounds').put(background);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);}); }
   async function getBackground(id='custom') { const db=await open(); return new Promise((resolve,reject)=>{const r=db.transaction('backgrounds').objectStore('backgrounds').get(id);r.onsuccess=()=>resolve(r.result||null);r.onerror=()=>reject(r.error);}); }
   async function removeBackground(id='custom') { const db=await open(); return new Promise((resolve,reject)=>{const tx=db.transaction('backgrounds','readwrite');tx.objectStore('backgrounds').delete(id);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);}); }
-  window.DrimsDB = { read, write, recordDraw, history, saveDragon, getDragons, removeDragon, saveBackground, getBackground, removeBackground, legacyKey: KEY };
+  async function saveAudio(audio) { const db=await open(); return new Promise((resolve,reject)=>{const tx=db.transaction('audio','readwrite');tx.objectStore('audio').put(audio);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);}); }
+  async function getAudio(id) { const db=await open(); return new Promise((resolve,reject)=>{const r=db.transaction('audio').objectStore('audio').get(id);r.onsuccess=()=>resolve(r.result||null);r.onerror=()=>reject(r.error);}); }
+  async function removeAudio(id) { const db=await open(); return new Promise((resolve,reject)=>{const tx=db.transaction('audio','readwrite');tx.objectStore('audio').delete(id);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);}); }
+  window.DrimsDB = { read, write, recordDraw, history, saveDragon, getDragons, removeDragon, saveBackground, getBackground, removeBackground, saveAudio, getAudio, removeAudio, legacyKey: KEY };
 })();
